@@ -100,7 +100,7 @@ export default function VideoTools() {
         }
       };
 
-    } catch (error) {
+    } catch {
       setMessage("Unable to convert this video.");
       setLoading(false);
     }

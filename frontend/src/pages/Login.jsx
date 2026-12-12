@@ -1,28 +1,37 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { hashPassword } from "../utils.js";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
 
-    const user = JSON.parse(
-      localStorage.getItem("omniUser") || "null"
-    );
+    let user = null;
+    try {
+      user = JSON.parse(localStorage.getItem("omniUser") || "null");
+    } catch {
+      user = null;
+    }
 
-    if (
-      user &&
-      user.email === email &&
-      user.password === password
-    ) {
-      localStorage.setItem("omniLoggedIn", "true");
-      navigate("/dashboard");
-    } else {
-      alert("Invalid email or password. Please signup first.");
+    try {
+      const passwordHash = await hashPassword(password);
+      if (
+        user &&
+        user.email === email.trim().toLowerCase() &&
+        user.passwordHash === passwordHash
+      ) {
+        localStorage.setItem("omniLoggedIn", "true");
+        navigate("/dashboard");
+      } else {
+        alert("Invalid email or password. Please signup first.");
+      }
+    } catch (error) {
+      alert(error.message || "Unable to log in.");
     }
   };
 

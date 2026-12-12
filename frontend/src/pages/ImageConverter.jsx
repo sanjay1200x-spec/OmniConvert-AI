@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { Upload, Download, Image as ImageIcon, RefreshCw } from "lucide-react";
+import { Upload, Download, RefreshCw } from "lucide-react";
 
 export default function ImageConverter() {
   const [file, setFile] = useState(null);

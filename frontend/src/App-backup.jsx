@@ -1,7 +1,7 @@
 
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 
-import PDFTools from "./pages/PdfTools.jsx";
+import PDFTools from "./pages/PDFTools.jsx";
 import ImageTools from "./pages/ImageTools.jsx";
 import AudioTools from "./pages/AudioTools.jsx";
 import VideoTools from "./pages/VideoTools.jsx";

@@ -103,7 +103,7 @@ export default function AudioTools() {
       setTimeout(() => URL.revokeObjectURL(url), 2000);
 
       setMessage("Audio converted to WAV successfully!");
-    } catch (error) {
+    } catch {
       setMessage(
         "Conversion failed. This audio format may not be supported by your browser."
       );

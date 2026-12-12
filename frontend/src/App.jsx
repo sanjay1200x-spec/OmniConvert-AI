@@ -6,12 +6,11 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 
-import PDFTools from "./pages/PdfTools.jsx";
+import PDFTools from "./pages/PDFTools.jsx";
 import ImageTools from "./pages/ImageTools.jsx";
 import AudioTools from "./pages/AudioTools.jsx";
 import VideoTools from "./pages/VideoTools.jsx";
-import ImageEnhancer from "./pages/ImageEnhancer.jsx";
-import WritingTools from "./pages/AITools.jsx";
+import WritingTools from "./pages/AiTools.jsx";
 
 import "./index.css";
 
@@ -27,7 +26,7 @@ export default function App() {
         <Route path="/image-tools" element={<ImageTools />} />
         <Route path="/audio-tools" element={<AudioTools />} />
         <Route path="/video-tools" element={<VideoTools />} />
-        <Route path="/enhancer" element={<ImageEnhancer />} />
+        <Route path="/enhancer" element={<WritingTools />} />
         <Route path="/writing-tools" element={<WritingTools />} />
         <Route
           path="*"

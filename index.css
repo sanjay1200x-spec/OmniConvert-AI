@@ -852,3 +852,58 @@ img, video {
     width: 94%;
   }
 }
+
+/* GLOBAL RESPONSIVE IMPROVEMENTS */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0b0914;
+}
+
+button, a, input, textarea, select {
+  font: inherit;
+}
+
+button {
+  transition: 0.2s ease;
+}
+
+button:hover {
+  filter: brightness(1.15);
+}
+
+input, textarea, select {
+  max-width: 100%;
+}
+
+img, video {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+
+  .hero {
+    padding: 35px 18px;
+  }
+
+  .features {
+    grid-template-columns: 1fr;
+  }
+
+  .pdf-container {
+    width: 94%;
+  }
+}

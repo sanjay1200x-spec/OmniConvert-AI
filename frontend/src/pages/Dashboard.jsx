@@ -11,9 +11,13 @@ const tools = [
 ];
 
 export default function Dashboard() {
-  const history = JSON.parse(
-    localStorage.getItem("omniHistory") || "[]"
-  );
+  let history = [];
+  try {
+    history = JSON.parse(localStorage.getItem("omniHistory") || "[]");
+    if (!Array.isArray(history)) history = [];
+  } catch {
+    history = [];
+  }
 
   return (
     <div className="dashboard-page">

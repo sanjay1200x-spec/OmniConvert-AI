@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { hashPassword } from "../utils.js";
 
 export default function Signup() {
   const [name, setName] = useState("");
@@ -8,21 +9,26 @@ export default function Signup() {
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
-  function handleSignup(e) {
+  async function handleSignup(e) {
     e.preventDefault();
 
-    if (!name || !email || !password) {
-      alert("Please fill all fields");
+    if (!name.trim() || !email.trim() || password.length < 8) {
+      alert("Enter your name and email, and use a password with at least 8 characters.");
       return;
     }
 
-    localStorage.setItem(
-      "omniUser",
-      JSON.stringify({ name, email, password })
-    );
+    try {
+      const passwordHash = await hashPassword(password);
+      localStorage.setItem(
+        "omniUser",
+        JSON.stringify({ name: name.trim(), email: email.trim().toLowerCase(), passwordHash })
+      );
 
-    alert("Account created successfully!");
-    navigate("/login");
+      alert("Account created successfully!");
+      navigate("/login");
+    } catch (error) {
+      alert(error.message || "Unable to create the account.");
+    }
   }
 
   return (
@@ -47,6 +53,7 @@ export default function Signup() {
         <input
           type="password"
           placeholder="Password"
+          minLength="8"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

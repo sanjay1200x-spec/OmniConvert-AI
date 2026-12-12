@@ -10,35 +10,35 @@ function Home() {
       title: "PDF Tools",
       description: "Merge, split and manage PDF files.",
       icon: FileText,
-      path: "/pdf",
+      path: "/pdf-tools",
       color: "purple",
     },
     {
       title: "Image Tools",
       description: "Convert and enhance your images.",
       icon: Image,
-      path: "/image",
+      path: "/image-tools",
       color: "blue",
     },
     {
       title: "Audio Tools",
       description: "Convert audio into different formats.",
       icon: Music,
-      path: "/audio",
+      path: "/audio-tools",
       color: "pink",
     },
     {
       title: "Video Tools",
       description: "Convert and manage video files.",
       icon: Video,
-      path: "/video",
+      path: "/video-tools",
       color: "orange",
     },
     {
       title: "AI Tools",
       description: "Improve and refine your content.",
       icon: Sparkles,
-      path: "/ai",
+      path: "/writing-tools",
       color: "green",
     },
   ];
@@ -62,7 +62,7 @@ function Home() {
             Simple tools, powerful results.
           </p>
 
-          <Link to="/pdf" className="hero-button">
+          <Link to="/pdf-tools" className="hero-button">
             Explore Tools <ArrowRight size={18} />
           </Link>
         </div>

@@ -31,6 +31,16 @@ npm run dev
 Open the URL Vite prints (normally `http://localhost:5173`). The Vite `/api`
 proxy connects to the backend at `http://127.0.0.1:3001`.
 
+## GitHub Pages deployment
+
+The frontend is deployed automatically when changes are pushed to `main` via
+`.github/workflows/deploy.yml`. Enable GitHub Pages in the repository settings
+and choose **GitHub Actions** as the source.
+
+GitHub Pages hosts the static frontend only. Gemini AI requests require a
+separate reachable backend; they are not enabled in the browser build because
+the Gemini API key must remain secret.
+
 ## Available tools
 
 - PDF merge, page-range split, images-to-PDF, PDF-to-image ZIP export, and

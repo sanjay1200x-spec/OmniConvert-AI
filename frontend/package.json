@@ -1,0 +1,25 @@
+{
+  "name": "omniconvert-ai",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "OmniConvert AI — browser-based file conversion and AI productivity platform",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.10",
+    "@ffmpeg/core": "^0.12.6",
+    "@ffmpeg/util": "^0.12.1",
+    "pdf-lib": "^1.17.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.2",
+    "vite": "^5.4.9"
+  }
+}

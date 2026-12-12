@@ -1,0 +1,46 @@
+
+.pdf-page {
+  min-height: 100vh;
+  background: #100b1b;
+  color: white;
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.pdf-page h1 {
+  font-size: 42px;
+}
+
+.pdf-page h1 span {
+  color: #a855f7;
+}
+
+.pdf-upload {
+  max-width: 600px;
+  margin: 50px auto;
+  padding: 45px;
+  border: 2px dashed #a855f7;
+  border-radius: 20px;
+  background: #1c1429;
+}
+
+.pdf-upload input {
+  margin-top: 20px;
+}
+
+.pdf-result {
+  margin-top: 30px;
+  padding: 20px;
+  background: #291b3b;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.pdf-result button {
+  background: #9333ea;
+  color: white;
+  border: none;
+  padding: 12px 25px;
+  border-radius: 8px;
+  cursor: pointer;
+}

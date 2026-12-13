@@ -1,144 +1,162 @@
-import { Link } from 'react-router-dom';
-import { getUser } from '../lib/auth.js';
-import { getRecent, getStats } from '../lib/files.js';
-import ToolCard from '../components/ToolCard.jsx';
 
-const CATEGORY_ICONS = {
-  pdf: '📄',
-  image: '🖼️',
-  audio: '🎵',
-  video: '🎬',
-  text: '🧠',
-  other: '📦'
-};
+import "./Dashboard.css";
+import { Link } from "react-router-dom";
+import {
+  FileText, Image, Music, Video, Sparkles, PenTool,
+  LayoutDashboard, Settings, Clock, ArrowUpRight,
+  Home, Menu, X
+} from "lucide-react";
+import { useState } from "react";
 
-const QUICK_TOOLS = [
-  { to: '/pdf-tools', icon: '📄', color: '', title: 'PDF Tools', desc: 'Merge, split, extract, rotate and reorder pages.', tag: 'pdf-lib' },
-  { to: '/image-converter', icon: '🔁', color: 'blue', title: 'Image Converter', desc: 'JPG, PNG and WebP conversion with quality control.', tag: 'canvas' },
-  { to: '/image-enhancer', icon: '✨', color: 'pink', title: 'Image Enhancer', desc: 'Brightness, contrast and sharpness with comparison.', tag: 'local' },
-  { to: '/audio-tools', icon: '🎵', color: 'cyan', title: 'Audio Converter', desc: 'Convert audio to MP3 or WAV with progress.', tag: 'FFmpeg' },
-  { to: '/video-tools', icon: '🎬', color: 'amber', title: 'Video Converter', desc: 'MP4/WebM, resolution and compression control.', tag: 'FFmpeg' },
-  { to: '/ai-tools', icon: '🧠', color: 'green', title: 'Text Assistant', desc: 'Summarize, correct, paraphrase and improve text.', tag: 'local' }
+const tools = [
+  { title: "PDF Tools", desc: "Merge, split and manage PDF files.", icon: FileText, path: "/pdf-tools", color: "purple", tag: "PDF-LIB" },
+  { title: "Image Converter", desc: "Convert images into different formats.", icon: Image, path: "/image-tools", color: "blue", tag: "CANVAS" },
+  { title: "Image Enhancer", desc: "Enhance your images with AI tools.", icon: Sparkles, path: "/enhancer", color: "pink", tag: "LOCAL" },
+  { title: "Audio Converter", desc: "Convert audio into different formats.", icon: Music, path: "/audio-tools", color: "green", tag: "FFMPEG" },
+  { title: "Video Converter", desc: "Convert and manage video files.", icon: Video, path: "/video-tools", color: "orange", tag: "FFMPEG" },
+  { title: "Text Assistant", desc: "Write, improve and refine your content.", icon: PenTool, path: "/writing-tools", color: "cyan", tag: "AI TOOLS" }
 ];
 
 export default function Dashboard() {
-  const user = getUser();
-  const recent = getRecent();
-  const stats = getStats();
-  const byCategory = stats.byCategory || {};
-
-  const derived = [
-    { label: 'Total conversions', value: stats.total || 0, sub: 'processed on this device' },
-    { label: 'PDF jobs', value: byCategory.pdf || 0, sub: 'merge / split / rotate …' },
-    { label: 'Image jobs', value: byCategory.image || 0, sub: 'convert / enhance' },
-    { label: 'Media jobs', value: (byCategory.audio || 0) + (byCategory.video || 0), sub: 'audio + video transcodes' }
-  ];
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="container">
-      <div className="page-head">
-        <span className="eyebrow">Workspace</span>
-        <h1>
-          Hey, {user?.name?.split(' ')[0] || 'there'} 👋
-        </h1>
-        <p>
-          Everything below is stored locally in this browser — recent files and statistics never
-          leave your device.
-        </p>
-      </div>
+    <div className="dashboard">
 
-      <div className="stat-grid stagger">
-        {derived.map((s) => (
-          <div className="stat-card" key={s.label}>
-            <div className="stat-label">{s.label}</div>
-            <div className="stat-value">{s.value}</div>
-            <div className="stat-sub">{s.sub}</div>
-          </div>
-        ))}
-      </div>
+      <header className="dash-navbar">
+        <Link to="/" className="nav-brand">
+          <span className="brand-symbol">⌘</span>
+          OmniConvert <span className="brand-ai">AI</span>
+        </Link>
 
-      <div className="panel">
-        <div className="panel-head">
-          <div>
-            <h2 className="panel-title">Quick access</h2>
-            <p className="panel-sub">Every tool on the platform, one click away.</p>
-          </div>
+        <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X /> : <Menu />}
+        </button>
+
+        <nav className={`nav-links ${menuOpen ? "nav-open" : ""}`}>
+          <Link to="/">Home</Link>
+          <Link to="/pdf-tools">PDF Tools</Link>
+          <Link to="/image-tools">Image Tools</Link>
+          <Link to="/audio-tools">Media Tools</Link>
+          <Link to="/writing-tools">AI Tools</Link>
+          <Link to="/dashboard" className="nav-active">Dashboard</Link>
+        </nav>
+
+        <div className="nav-user">
+          <span className="user-avatar">S</span>
+          <span>Sanjay Kumar</span>
+          <Link to="/login" className="logout-btn">Log out</Link>
         </div>
-        <div className="grid grid-3 stagger">
-          {QUICK_TOOLS.map((t) => (
-            <ToolCard key={t.to} {...t} />
-          ))}
-        </div>
-      </div>
+      </header>
 
-      <div className="grid grid-2">
-        <div>
-          <div className="panel-head">
+      <div className="dash-layout">
+
+        <aside className={`dash-sidebar ${menuOpen ? "sidebar-open" : ""}`}>
+          <p className="side-label">OVERVIEW</p>
+          <Link to="/dashboard" className="side-link active">
+            <LayoutDashboard size={19} /> Dashboard
+          </Link>
+
+          <p className="side-label">DOCUMENTS</p>
+          <Link to="/pdf-tools" className="side-link">
+            <FileText size={19} /> PDF Tools
+          </Link>
+
+          <p className="side-label">IMAGES</p>
+          <Link to="/image-tools" className="side-link">
+            <Image size={19} /> Image Hub
+          </Link>
+          <Link to="/image-tools" className="side-link">
+            <Image size={19} /> Image Converter
+          </Link>
+          <Link to="/enhancer" className="side-link">
+            <Sparkles size={19} /> Image Enhancer
+          </Link>
+
+          <p className="side-label">MEDIA</p>
+          <Link to="/audio-tools" className="side-link">
+            <Music size={19} /> Audio Converter
+          </Link>
+          <Link to="/video-tools" className="side-link">
+            <Video size={19} /> Video Converter
+          </Link>
+
+          <p className="side-label">AI WORKSPACE</p>
+          <Link to="/writing-tools" className="side-link">
+            <PenTool size={19} /> Text Assistant
+          </Link>
+
+          <div className="side-bottom">
+            <Link to="/" className="side-link">
+              <Home size={19} /> Home
+            </Link>
+            <Link to="/dashboard" className="side-link">
+              <Settings size={19} /> Settings
+            </Link>
+          </div>
+        </aside>
+
+        <main className="dash-main">
+
+          <div className="dash-page-heading">
             <div>
-              <h2 className="panel-title">Recently processed</h2>
-              <p className="panel-sub">Your last {Math.min(recent.length, 12)} conversions.</p>
+              <span className="dash-muted">WORKSPACE / OVERVIEW</span>
+              <h1>Dashboard</h1>
+              <p>Welcome back, Sanjay! Here's your workspace.</p>
             </div>
+            <Link to="/" className="dash-website-btn">Visit Website ↗</Link>
           </div>
-          <div className="list-card">
-            {recent.length === 0 ? (
-              <div className="empty">
-                Nothing yet — convert a file and it will appear here.
-                <div style={{ marginTop: 14 }}>
-                  <Link to="/pdf-tools" className="btn btn-primary btn-sm">
-                    Process your first file
-                  </Link>
-                </div>
+
+          <section className="quick-access">
+            <div className="quick-heading">
+              <div>
+                <h2>Quick access</h2>
+                <p>Every tool on the platform, one click away.</p>
               </div>
-            ) : (
-              recent.map((r, i) => (
-                <div className="list-row" key={`${r.at}-${i}`}>
-                  <div className="lr-icon">{CATEGORY_ICONS[r.category] || '📦'}</div>
-                  <div className="lr-main">
-                    <div className="lr-title">{r.name}</div>
-                    <div className="lr-sub">
-                      {r.tool} · {new Date(r.at).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div className="panel-head">
-            <div>
-              <h2 className="panel-title">Processing statistics</h2>
-              <p className="panel-sub">Breakdown by tool category.</p>
+              <span className="available-badge">● All tools available</span>
             </div>
-          </div>
-          <div className="list-card">
-            {['pdf', 'image', 'audio', 'video', 'text'].map((cat) => {
-              const count = byCategory[cat] || 0;
-              const total = Math.max(1, stats.total || 1);
-              const pct = Math.round((count / total) * 100);
-              return (
-                <div className="list-row" key={cat}>
-                  <div className="lr-icon">{CATEGORY_ICONS[cat]}</div>
-                  <div className="lr-main">
-                    <div className="lr-title" style={{ textTransform: 'capitalize' }}>
-                      {cat} tools
+
+            <div className="dash-grid">
+              {tools.map((tool) => {
+                const Icon = tool.icon;
+                return (
+                  <Link to={tool.path} className="dash-tool-card" key={tool.title}>
+                    <div className={`dash-icon ${tool.color}`}>
+                      <Icon size={27} />
                     </div>
-                    <div className="progress" style={{ marginTop: 8 }}>
-                      <div className="progress-bar" style={{ width: `${count ? pct : 0}%` }} />
-                    </div>
-                  </div>
-                  <div className="mono" style={{ color: 'var(--cyan)' }}>
-                    {count}
-                  </div>
-                </div>
-              );
-            })}
-            {(stats.total || 0) === 0 && (
-              <div className="empty">Statistics appear once you process something.</div>
-            )}
-          </div>
-        </div>
+                    <h3>{tool.title}</h3>
+                    <p>{tool.desc}</p>
+                    <span className="dash-open">
+                      {tool.tag} <ArrowUpRight size={16} />
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="dash-bottom-info">
+            <div className="info-card">
+              <Clock size={23} />
+              <div>
+                <h3>Available anytime</h3>
+                <p>Your workspace is ready whenever you need it.</p>
+              </div>
+            </div>
+            <div className="info-card">
+              <Sparkles size={23} />
+              <div>
+                <h3>One powerful platform</h3>
+                <p>All your essential file tools in one place.</p>
+              </div>
+            </div>
+          </section>
+
+          <footer className="dash-footer">
+            © 2026 OmniConvert AI. All rights reserved.
+          </footer>
+
+        </main>
       </div>
     </div>
   );

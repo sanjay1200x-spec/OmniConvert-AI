@@ -13,6 +13,7 @@ let session;
 
 test.before(async () => {
   delete process.env.GEMINI_API_KEY; // deterministic: no-key path
+  delete process.env.DATABASE_URL; // hermetic: never touch a real DB from tests
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -210,6 +211,44 @@ test('history PUT rejects malformed payloads', async () => {
     body: JSON.stringify({ messages: [{ role: 'root', text: 'x'.repeat(5000) }] })
   });
   assert.equal(big.status, 200); // accepted, but text is capped server-side
+});
+
+test('history PUT survives out-of-range timestamps (regression: RangeError killed the process)', async () => {
+  const headers = { 'content-type': 'application/json', 'x-omni-session': session };
+  // 1e20 is finite but outside Date's ±8.64e15 ms range — pre-fix this threw
+  // RangeError in toISOString() inside an async handler and killed the server.
+  const res = await fetch(`${base}/api/omni-voice/history`, {
+    method: 'PUT', headers,
+    body: JSON.stringify({ messages: [{ role: 'user', text: 'hi', at: 1e20 }] })
+  });
+  assert.equal(res.status, 200); // sanitized to "now", answered normally
+  // server must still be alive afterwards
+  const health = await fetch(`${base}/api/health`);
+  assert.equal(health.status, 200);
+});
+
+test('future-dated tokens are rejected (regression: signed ts in the future never expired)', async () => {
+  const crypto = await import('node:crypto');
+  const secret = 'test-secret-for-unit-checks-0123456789';
+  const prev = process.env.OMNI_SESSION_SECRET;
+  process.env.OMNI_SESSION_SECRET = secret; // SECRET() reads env per call
+  try {
+    const email = 'future@op.test';
+    const craft = (ts) => {
+      const payload = Buffer.from(JSON.stringify({ email, ts }), 'utf8').toString('base64url');
+      const sig = crypto.createHmac('sha256', secret).update(`${email}.${ts}`).digest('hex');
+      return `${payload}.${sig}`;
+    };
+
+    // correctly signed, 100 years in the future → must be rejected
+    assert.equal(verifyToken(craft(Date.now() + 100 * 365 * 24 * 3600 * 1000)), null);
+
+    // control: correctly signed with ts = now → accepted (window intact)
+    assert.deepEqual(verifyToken(craft(Date.now())), { email });
+  } finally {
+    if (prev === undefined) delete process.env.OMNI_SESSION_SECRET;
+    else process.env.OMNI_SESSION_SECRET = prev;
+  }
 });
 
 test('settings endpoints answer db:false and validate bodies', async () => {

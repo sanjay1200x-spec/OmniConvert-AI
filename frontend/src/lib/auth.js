@@ -24,5 +24,18 @@ export function saveDemoUser({ name, email }) {
 }
 
 export function logout() {
-  localStorage.removeItem(USER_KEY);
+  // Demo auth keeps no secrets, but history/settings/transcripts ARE user data:
+  // on a shared browser the next profile must not inherit them. Clear every
+  // app key (all namespaced oc_*) except device-level voice preferences.
+  try {
+    const keep = new Set(['oc_voice_settings']);
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('oc_') && !keep.has(k)) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    localStorage.removeItem(USER_KEY);
+  }
 }

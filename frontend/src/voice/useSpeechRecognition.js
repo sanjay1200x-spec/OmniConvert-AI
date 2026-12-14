@@ -56,14 +56,29 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
   const langRef = useRef(lang);
   langRef.current = lang;
 
+  // restart control: fatal errors must end the session (not loop), and a
+  // recognizer that keeps dying instantly backs off instead of spinning
+  const lastErrorRef = useRef(null);
+  const startedAtRef = useRef(0);
+  const backoffRef = useRef(0);
+  const restartTimerRef = useRef(null);
+
+  const clearRestart = useCallback(() => {
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => () => {
     sessionRef.current = false;
+    clearRestart();
     try {
       recRef.current?.abort();
     } catch {
       /* already stopped */
     }
-  }, []);
+  }, [clearRestart]);
 
   /* internal start — assumes no live recognizer */
   const startInternal = useCallback(() => {
@@ -92,6 +107,7 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
     };
 
     rec.onerror = (event) => {
+      lastErrorRef.current = (event && event.error) || null;
       const message = mapError(event.error);
       if (message) handlersRef.current.onError(message);
     };
@@ -103,11 +119,34 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
       if (pausedRef.current) return;
       // continuous session: a natural end just restarts — silence is not an error
       if (sessionRef.current && contRef.current) {
-        try {
-          startInternal();
-        } catch {
+        const err = lastErrorRef.current;
+        lastErrorRef.current = null;
+        // fatal: mic denied/absent. End the session — restarting here used to
+        // produce an infinite error→end→start loop with a fresh error object
+        // every cycle (provider re-render storm; Retry could never recover
+        // because recRef stayed occupied).
+        if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
           sessionRef.current = false;
+          return;
         }
+        // a recognizer that dies in under a second keeps dying — exponential
+        // backoff (500 ms → 8 s); natural ends still restart immediately
+        const lived = Date.now() - startedAtRef.current;
+        backoffRef.current = lived < 1000
+          ? Math.min((backoffRef.current || 500) * 2, 8000)
+          : 0;
+        const delay = backoffRef.current;
+        clearRestart();
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null;
+          if (sessionRef.current && contRef.current && !pausedRef.current) {
+            try {
+              startInternal();
+            } catch {
+              sessionRef.current = false;
+            }
+          }
+        }, delay);
         return;
       }
       // single utterance over: report silence only if nothing final arrived
@@ -119,6 +158,7 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
     };
 
     try {
+      startedAtRef.current = Date.now();
       rec.start();
       recRef.current = rec;
       setListening(true);
@@ -133,14 +173,17 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
 
   const start = useCallback(() => {
     if (!api || recRef.current) return false;
+    clearRestart();
+    backoffRef.current = 0; // fresh user intent resets any backoff
     sessionRef.current = true;
     pausedRef.current = false;
     return startInternal();
-  }, [api, startInternal]);
+  }, [api, startInternal, clearRestart]);
 
   const stop = useCallback(() => {
     sessionRef.current = false;
     pausedRef.current = false;
+    clearRestart();
     if (!recRef.current) return;
     wantStopRef.current = true;
     try {
@@ -149,12 +192,13 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
       recRef.current = null;
       setListening(false);
     }
-  }, []);
+  }, [clearRestart]);
 
   /* suspend the session without ending it (TTS playback / command processing) */
   const pause = useCallback(() => {
     if (!sessionRef.current) return;
     pausedRef.current = true;
+    clearRestart();
     if (!recRef.current) return;
     wantStopRef.current = true;
     try {
@@ -163,15 +207,18 @@ export default function useSpeechRecognition({ lang, continuous = false, onFinal
       recRef.current = null;
       setListening(false);
     }
-  }, []);
+  }, [clearRestart]);
 
-  /* bring a paused continuous session back; no-op for single-utterance mode */
+  /* bring a paused continuous session back; no-op for single-utterance mode.
+     Returns true when a recognizer is actually running afterwards — callers
+     must not claim "listening" on a false. */
   const resume = useCallback(() => {
-    if (!sessionRef.current || !contRef.current) return;
+    if (!sessionRef.current || !contRef.current) return false;
     pausedRef.current = false;
-    if (recRef.current) return;
-    startInternal();
-  }, [startInternal]);
+    clearRestart();
+    if (recRef.current) return true;
+    return startInternal();
+  }, [startInternal, clearRestart]);
 
   return { supported, listening, start, stop, pause, resume };
 }

@@ -19,7 +19,11 @@ const origins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
   .filter(Boolean);
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '16kb' })); // bodies are tiny commands; 16 KB ceiling
+// History snapshots are the biggest legal body: 50 messages × 2000 chars
+// ≈ 100 KB + JSON overhead — the old 16 KB ceiling silently 413'd every real
+// conversation (client mapped that to "not saved"). 256 KB covers the max
+// with room; settings/commands are tiny by comparison.
+app.use(express.json({ limit: '256kb' }));
 app.use(
   cors({
     origin(origin, cb) {

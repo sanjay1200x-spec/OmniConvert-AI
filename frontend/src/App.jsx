@@ -22,9 +22,10 @@ import AssistantProvider from './voice/AssistantProvider.jsx';
 import VoiceFab from './components/voice/VoiceFab.jsx';
 import AssistantPanel from './components/voice/AssistantPanel.jsx';
 
-/* Routes that render the two-column layout (sidebar + content). */
+/* Routes that render the two-column layout (sidebar + content). The dashboard
+   is NOT here: it renders its own navbar + sidebar, and nesting it in this
+   layout stacked two of each. */
 const TOOL_ROUTES = [
-  '/dashboard',
   '/pdf-tools',
   '/image-tools',
   '/image-converter',
@@ -52,10 +53,13 @@ function RequireAuth({ children }) {
 
 function AppLayout({ children }) {
   const { pathname } = useLocation();
-  const withSidebar = TOOL_ROUTES.some((r) => pathname.startsWith(r));
+  // The dashboard ships its own navbar + sidebar: the global chrome would stack
+  // a second navbar on top of it (both sticky, both top: 0).
+  const ownChrome = pathname.startsWith('/dashboard');
+  const withSidebar = !ownChrome && TOOL_ROUTES.some((r) => pathname.startsWith(r));
   return (
     <div className="app-shell">
-      <Navbar />
+      {!ownChrome && <Navbar />}
       <div className={withSidebar ? 'app-body has-sidebar' : 'app-body'}>
         {withSidebar && <Sidebar />}
         <main className="app-main">{children}</main>

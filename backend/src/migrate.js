@@ -13,6 +13,13 @@ CREATE TABLE IF NOT EXISTS voice_conversations (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- One conversation row per identity: the API always reads/writes the newest
+-- row for an email, so a duplicate (possible under concurrent first requests)
+-- would orphan the older row's messages forever. UNIQUE makes ensureConversation's
+-- create race fail loudly instead of silently splitting the history.
+CREATE UNIQUE INDEX IF NOT EXISTS voice_conversations_email_uidx
+  ON voice_conversations (email);
+
 CREATE TABLE IF NOT EXISTS voice_messages (
   id              BIGSERIAL PRIMARY KEY,
   conversation_id BIGINT NOT NULL REFERENCES voice_conversations(id) ON DELETE CASCADE,
@@ -29,7 +36,6 @@ CREATE TABLE IF NOT EXISTS voice_settings (
 );
 
 CREATE INDEX IF NOT EXISTS voice_messages_conv_idx ON voice_messages (conversation_id, id);
-CREATE INDEX IF NOT EXISTS voice_conversations_email_idx ON voice_conversations (email);
 `;
 
 async function migrate() {

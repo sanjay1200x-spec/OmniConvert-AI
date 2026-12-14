@@ -59,6 +59,7 @@ export default function useWakeWord({ enabled, lang, onWake }) {
     }
 
     let disposed = false;
+    let visHandler = null; // detached in cleanup, not only on the next visibility change
 
     function schedule(delay) {
       if (disposed || !enabledRef.current) return;
@@ -71,11 +72,13 @@ export default function useWakeWord({ enabled, lang, onWake }) {
 
       // hidden tab: browsers throttle recognition there — wait for visibility
       if (typeof document !== 'undefined' && document.hidden) {
-        const onVis = () => {
-          document.removeEventListener('visibilitychange', onVis);
+        if (visHandler) document.removeEventListener('visibilitychange', visHandler);
+        visHandler = () => {
+          document.removeEventListener('visibilitychange', visHandler);
+          visHandler = null;
           if (!disposed && enabledRef.current) schedule(100);
         };
-        document.addEventListener('visibilitychange', onVis);
+        document.addEventListener('visibilitychange', visHandler);
         return;
       }
 
@@ -123,6 +126,9 @@ export default function useWakeWord({ enabled, lang, onWake }) {
         rec.start();
         recRef.current = rec;
         setActive(true);
+        // the loop actually runs now — drop a stale permission note from a
+        // previous denial so it can't mask the live status forever
+        setBlocked(null);
       } catch {
         recRef.current = null;
         schedule(HIDDEN_RETRY_MS); // mic busy (main loop owns it) — back off
@@ -133,6 +139,10 @@ export default function useWakeWord({ enabled, lang, onWake }) {
 
     return () => {
       disposed = true;
+      if (visHandler) {
+        document.removeEventListener('visibilitychange', visHandler);
+        visHandler = null;
+      }
       killCurrent();
     };
   }, [enabled, supported, lang, api, killCurrent, clearTimer]);

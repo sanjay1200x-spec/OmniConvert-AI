@@ -1,24 +1,44 @@
-
 import "./Dashboard.css";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   FileText, Image, Music, Video, Sparkles, PenTool,
   LayoutDashboard, Settings, Clock, ArrowUpRight,
   Home, Menu, X
 } from "lucide-react";
 import { useState } from "react";
+import { getUser, logout } from "../lib/auth.js";
+import { getRecent, getStats } from "../lib/files.js";
 
 const tools = [
   { title: "PDF Tools", desc: "Merge, split and manage PDF files.", icon: FileText, path: "/pdf-tools", color: "purple", tag: "PDF-LIB" },
-  { title: "Image Converter", desc: "Convert images into different formats.", icon: Image, path: "/image-tools", color: "blue", tag: "CANVAS" },
-  { title: "Image Enhancer", desc: "Enhance your images with AI tools.", icon: Sparkles, path: "/enhancer", color: "pink", tag: "LOCAL" },
+  { title: "Image Converter", desc: "Convert images into different formats.", icon: Image, path: "/image-converter", color: "blue", tag: "CANVAS" },
+  { title: "Image Enhancer", desc: "Enhance your images with local tools.", icon: Sparkles, path: "/image-enhancer", color: "pink", tag: "LOCAL" },
   { title: "Audio Converter", desc: "Convert audio into different formats.", icon: Music, path: "/audio-tools", color: "green", tag: "FFMPEG" },
   { title: "Video Converter", desc: "Convert and manage video files.", icon: Video, path: "/video-tools", color: "orange", tag: "FFMPEG" },
-  { title: "Text Assistant", desc: "Write, improve and refine your content.", icon: PenTool, path: "/writing-tools", color: "cyan", tag: "AI TOOLS" }
+  { title: "Text Assistant", desc: "Write, improve and refine your content.", icon: PenTool, path: "/ai-tools", color: "cyan", tag: "AI TOOLS" }
 ];
+
+function formatWhen(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString();
+}
 
 export default function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const user = getUser();
+  const name = String(user?.name || '').trim();
+  const initial = (name || user?.email || '?').trim().charAt(0).toUpperCase();
+  const firstName = name.split(/\s+/)[0] || 'there';
+
+  const recent = getRecent();
+  const stats = getStats();
+
+  function onLogout() {
+    logout();
+    navigate('/login');
+  }
 
   return (
     <div className="dashboard">
@@ -37,15 +57,15 @@ export default function Dashboard() {
           <Link to="/">Home</Link>
           <Link to="/pdf-tools">PDF Tools</Link>
           <Link to="/image-tools">Image Tools</Link>
-          <Link to="/audio-tools">Media Tools</Link>
-          <Link to="/writing-tools">AI Tools</Link>
+          <Link to="/media-tools">Media Tools</Link>
+          <Link to="/ai-tools">AI Tools</Link>
           <Link to="/dashboard" className="nav-active">Dashboard</Link>
         </nav>
 
         <div className="nav-user">
-          <span className="user-avatar">S</span>
-          <span>Sanjay Kumar</span>
-          <Link to="/login" className="logout-btn">Log out</Link>
+          <span className="user-avatar">{initial}</span>
+          <span>{name || user?.email || 'Demo profile'}</span>
+          <button type="button" className="logout-btn" onClick={onLogout}>Log out</button>
         </div>
       </header>
 
@@ -66,10 +86,10 @@ export default function Dashboard() {
           <Link to="/image-tools" className="side-link">
             <Image size={19} /> Image Hub
           </Link>
-          <Link to="/image-tools" className="side-link">
+          <Link to="/image-converter" className="side-link">
             <Image size={19} /> Image Converter
           </Link>
-          <Link to="/enhancer" className="side-link">
+          <Link to="/image-enhancer" className="side-link">
             <Sparkles size={19} /> Image Enhancer
           </Link>
 
@@ -82,7 +102,7 @@ export default function Dashboard() {
           </Link>
 
           <p className="side-label">AI WORKSPACE</p>
-          <Link to="/writing-tools" className="side-link">
+          <Link to="/ai-tools" className="side-link">
             <PenTool size={19} /> Text Assistant
           </Link>
 
@@ -90,7 +110,7 @@ export default function Dashboard() {
             <Link to="/" className="side-link">
               <Home size={19} /> Home
             </Link>
-            <Link to="/dashboard" className="side-link">
+            <Link to="/voice-settings" className="side-link">
               <Settings size={19} /> Settings
             </Link>
           </div>
@@ -102,7 +122,7 @@ export default function Dashboard() {
             <div>
               <span className="dash-muted">WORKSPACE / OVERVIEW</span>
               <h1>Dashboard</h1>
-              <p>Welcome back, Sanjay! Here's your workspace.</p>
+              <p>Welcome back, {firstName}! Here's your workspace.</p>
             </div>
             <Link to="/" className="dash-website-btn">Visit Website ↗</Link>
           </div>
@@ -133,6 +153,38 @@ export default function Dashboard() {
                 );
               })}
             </div>
+          </section>
+
+          <section className="dash-activity">
+            <div className="quick-heading">
+              <div>
+                <h2>Recent activity</h2>
+                <p>Your last conversions — stored on this device only.</p>
+              </div>
+              <span className="available-badge">● {stats.total || 0} total</span>
+            </div>
+
+            {recent.length === 0 ? (
+              <p className="dash-muted">Nothing converted yet — open a tool and your files will show up here.</p>
+            ) : (
+              <ul className="activity-list">
+                {recent.slice(0, 5).map((r, i) => (
+                  <li className="activity-row" key={`${r.at || ''}-${i}`}>
+                    <span className="activity-name">{r.name}</span>
+                    <span className="activity-tool">{r.tool}</span>
+                    <time dateTime={r.at || undefined}>{formatWhen(r.at)}</time>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {stats.byCategory && Object.keys(stats.byCategory).length > 0 && (
+              <div className="stat-chips">
+                {Object.entries(stats.byCategory).map(([cat, n]) => (
+                  <span className="stat-chip" key={cat}>{cat}: {n}</span>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="dash-bottom-info">

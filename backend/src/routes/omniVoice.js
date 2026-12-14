@@ -68,7 +68,10 @@ router.post('/interpret', limiter, async (req, res) => {
     res.json({ mode: 'gemini', ...checked, source: 'gemini' });
   } catch (e) {
     const status = e?.status === 429 || e?.status === 400 ? 503 : 502;
-    res.status(status).json({ error: 'ai-unavailable', fallback: true, detail: String(e?.message || e) });
+    // full error stays in the server log; the client gets only our own
+    // classification (never raw upstream/parse text)
+    console.error('interpret failed:', e?.message || e);
+    res.status(status).json({ error: 'ai-unavailable', fallback: true, detail: 'ai-request-failed' });
   }
 });
 

@@ -106,8 +106,14 @@ async function generate(system, contents, { temperature = 0.2 } = {}) {
   } catch {
     // model occasionally wraps JSON in a fence despite responseMimeType
     const m = part.text.match(/\{[\s\S]*\}/);
+    // second parse can throw too (truncated fence) — convert to our own error
+    // so the route's catch classifies it instead of surfacing a raw SyntaxError
     if (!m) throw new Error('gemini-unparseable');
-    parsed = JSON.parse(m[0]);
+    try {
+      parsed = JSON.parse(m[0]);
+    } catch {
+      throw new Error('gemini-unparseable');
+    }
   }
   return parsed;
 }

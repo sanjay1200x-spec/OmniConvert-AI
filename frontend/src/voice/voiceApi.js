@@ -120,13 +120,25 @@ export async function interpretRemote(text, context) {
 
 function normalize(data) {
   if (!data || data.blocked || !data.kind) return null;
+  // The remote schema sends no `awaiting`, so a clarify with an intent gets the
+  // same pending-question shape the local engine uses — otherwise the follow-up
+  // ("yes", "png") is re-interpreted from scratch instead of answering it.
+  let awaiting = data.awaiting || null;
+  if (!awaiting && data.kind === 'clarify' && data.intent) {
+    const params = data.parameters || {};
+    if (data.intent === 'CONVERT_FILE') awaiting = { kind: 'convert-target', intent: data.intent, params };
+    else if (data.intent === 'COMPRESS_FILE') awaiting = { kind: 'file-type', intent: data.intent, params };
+    else if (data.intent === 'SEARCH_FILES') awaiting = { kind: 'search-query', intent: data.intent, params };
+    else awaiting = { kind: 'confirm', intent: data.intent, params };
+  }
   return {
     kind: data.kind,
     intent: data.intent || null,
     confidence: typeof data.confidence === 'number' ? data.confidence : 0.5,
     parameters: data.parameters || {},
     response: String(data.response || ''),
-    awaiting: null,
+    awaiting,
+    confirmed: data.confirmed === true,
     source: 'gemini'
   };
 }
@@ -158,6 +170,9 @@ export async function executeRemote(intent, parameters, confirmed) {
   const out = await post('/execute', { intent, parameters, confirmed }, 3000);
   if (!out) return null;
   markUp();
+  // 429 / 401 are transport-level conditions, not allowlist verdicts: fall back
+  // to local validation (null) instead of showing a false "rejected" error.
+  if (out.status === 429 || out.status === 401) return null;
   if (out.status !== 200) return false;
   return out.data?.allowed === true;
 }

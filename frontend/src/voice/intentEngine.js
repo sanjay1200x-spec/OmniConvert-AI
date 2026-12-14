@@ -363,7 +363,13 @@ export function interpret(rawText, context = {}) {
   // ---- 2) short follow-ups inherit the previous task ----
   if (context.lastIntent && isShort(text)) {
     if (SMALLER_RE.test(text) && (context.lastIntent === 'COMPRESS_FILE' || context.lastIntent === 'CONVERT_FILE')) {
-      return finalize('COMPRESS_FILE', { ...(context.lastParams || {}) }, text, rawText, 0.9, context);
+      // only carry params the new intent accepts: COMPRESS_FILE takes
+      // sourceType, so a previous convert's targetFormat would be blocked by
+      // the registry schema as param-not-allowed.
+      const carry = context.lastIntent === 'CONVERT_FILE'
+        ? (context.lastParams?.sourceType ? { sourceType: context.lastParams.sourceType } : {})
+        : { ...(context.lastParams || {}) };
+      return finalize('COMPRESS_FILE', carry, text, rawText, 0.9, context);
     }
     if (AGAIN_RE.test(text)) {
       return finalize(context.lastIntent, { ...(context.lastParams || {}) }, text, rawText, 0.9, context);

@@ -11,13 +11,13 @@ import {
   VOICE_STATES, VOICE_DEFAULTS, SPEECH_AUTO_SPEAK_MAX
 } from './constants.js';
 import { interpret } from './intentEngine.js';
-import { validateInterpretation } from './actionRegistry.js';
+import { validateInterpretation, REGISTRY } from './actionRegistry.js';
 import { runAction } from './actionExecutors.js';
 import {
   loadSettings, saveSettings,
   loadConversations, saveConversations, saveActiveId,
   makeConversation, deriveTitle, trimMessages,
-  clearStoredHistory, clearAllStored
+  clearAllStored
 } from './voiceStore.js';
 import useSpeechRecognition from './useSpeechRecognition.js';
 import useSpeechSynthesis from './useSpeechSynthesis.js';
@@ -33,9 +33,9 @@ import { getRecent, getStats } from '../lib/files.js';
 const VoiceContext = createContext(null);
 
 const TRANSITIONS = {
-  IDLE: ['LISTENING', 'PROCESSING', 'ERROR'],
+  IDLE: ['LISTENING', 'PROCESSING', 'SPEAKING', 'ERROR'],
   LISTENING: ['PROCESSING', 'ERROR', 'IDLE'],
-  PROCESSING: ['EXECUTING', 'IDLE', 'ERROR', 'LISTENING'],
+  PROCESSING: ['EXECUTING', 'SPEAKING', 'IDLE', 'ERROR', 'LISTENING'],
   EXECUTING: ['SPEAKING', 'IDLE', 'ERROR', 'LISTENING'],
   SPEAKING: ['IDLE', 'ERROR', 'LISTENING', 'PROCESSING'],
   ERROR: ['IDLE', 'LISTENING', 'PROCESSING']
@@ -52,6 +52,8 @@ export default function AssistantProvider({ children }) {
   const location = useLocation();
 
   const [open, setOpen] = useState(false);
+  const openRef = useRef(open);
+  openRef.current = open;
   const [state, setStateRaw] = useState(VOICE_STATES.IDLE);
   const [interim, setInterim] = useState('');
   const [error, setError] = useState(null); // {message, retry: 'mic'|'command'|null}
@@ -109,11 +111,15 @@ export default function AssistantProvider({ children }) {
   useEffect(() => { saveConversations(conversations); }, [conversations]);
   useEffect(() => { saveActiveId(activeId); }, [activeId]);
 
-  // debounced pushes — fire-and-forget, server answers {db:false} when unconfigured
+  // debounced pushes — fire-and-forget, server answers {db:false} when unconfigured.
+  // The backend keeps ONE conversation per identity and PUT replaces it wholesale,
+  // so only push while local has a single conversation: pushing the active one out
+  // of many would destroy every other conversation's remote backup.
   useEffect(() => {
+    if (conversations.length > 1) return undefined;
     const t = setTimeout(() => { pushRemoteHistory(messages); }, 1500);
     return () => clearTimeout(t);
-  }, [messages]);
+  }, [messages, conversations.length]);
   useEffect(() => {
     const t = setTimeout(() => { pushRemoteSettings(settings); }, 1500);
     return () => clearTimeout(t);
@@ -248,14 +254,19 @@ export default function AssistantProvider({ children }) {
   }, [lastResponse, synth, setState]);
 
   // ---- clear ----
+  // Empties the ACTIVE conversation and keeps its card (history shows a blank
+  // conversation, not a fresh "New conversation" duplicate). The remote row is
+  // a single per-identity snapshot, so it is only wiped when local mirrors it
+  // exactly (one conversation) — never as a side effect of clearing one of many.
   const clearConversation = useCallback(() => {
     const id = activeIdRef.current;
-    if (id) setConversations((prev) => prev.filter((c) => c.id !== id));
-    setActive(null);
-    clearStoredHistory();
-    clearRemoteHistory(); // best-effort remote wipe; local already clean
+    if (!id) return;
+    setConversations((prev) => prev.map((c) => (
+      c.id === id ? { ...c, messages: [], updatedAt: Date.now() } : c
+    )));
+    if (conversationsRef.current.length <= 1) clearRemoteHistory();
     contextRef.current = { lastIntent: null, lastParams: null, awaiting: null };
-  }, [setActive]);
+  }, []);
 
   // ---- command pipeline ----
   const submitCommand = useCallback(async (rawText) => {
@@ -281,8 +292,11 @@ export default function AssistantProvider({ children }) {
         // dual-mode brain: backend (Gemini) first, local engine as the
         // guaranteed fallback. interpretRemote returns null whenever the
         // backend is down / keyless / rate-limited, so voice never blocks.
+        // A pending yes/no confirmation is resolved locally first: the remote
+        // schema has no `confirmed` field, so Gemini cannot answer it.
+        const localFirst = contextRef.current.awaiting?.kind === 'confirm';
         const remoteCtx = { ...contextRef.current, activeRoute: location.pathname };
-        interp = (await interpretRemote(text, remoteCtx)) || interpret(text, contextRef.current);
+        interp = (localFirst ? null : await interpretRemote(text, remoteCtx)) || interpret(text, contextRef.current);
         if (!interp) throw new Error('no brain available');
       } catch (e) {
         setError({ message: `Interpretation failed: ${e?.message || e}. Try rephrasing.`, retry: 'command' });
@@ -329,6 +343,16 @@ export default function AssistantProvider({ children }) {
 
       // AI-sourced intents additionally pass the server's own allowlist gate
       // (null = server unreachable → local validation already ran, proceed).
+      // Sensitive ones are confirmed locally FIRST: the remote path can never
+      // carry a confirmation, so asking the user here beats a guaranteed
+      // server rejection with a misleading "not on the allowlist" message.
+      if (interp.source === 'gemini' && REGISTRY[interp.intent]?.sensitive && !interp.confirmed) {
+        contextRef.current.awaiting = { kind: 'confirm', intent: interp.intent, params: interp.parameters || {} };
+        const q = 'That action is sensitive — should I go ahead? Say yes to confirm.';
+        pushMessage('assistant', q);
+        await speakIfDue(q);
+        return;
+      }
       if (interp.source === 'gemini') {
         const verdict = await executeRemote(interp.intent, interp.parameters, !!interp.confirmed);
         if (verdict === false) {
@@ -367,9 +391,9 @@ export default function AssistantProvider({ children }) {
     } finally {
       // hand the mic back to a continuous session — unless we landed in ERROR,
       // where the retry button owns the next start.
-      if (continuous) {
-        recApiRef.current.resume();
-        if (stateRef.current === VOICE_STATES.IDLE) setState(VOICE_STATES.LISTENING);
+      if (continuous && stateRef.current !== VOICE_STATES.ERROR) {
+        const running = recApiRef.current.resume();
+        if (running && stateRef.current === VOICE_STATES.IDLE) setState(VOICE_STATES.LISTENING);
       }
     }
   }, [pushMessage, setState, synth, navigate, location.pathname, clearConversation, speakIfDue, settings.continuous]);
@@ -448,16 +472,16 @@ export default function AssistantProvider({ children }) {
     setState(VOICE_STATES.IDLE);
   }, [setState]);
 
-  // closing the panel while listening must not leave the mic hot
+  // closing the panel while listening must not leave the mic hot.
+  // Side effects stay OUT of the setState updater (StrictMode double-invokes it).
   const setPanelOpen = useCallback((next) => {
-    setOpen((prev) => {
-      const value = typeof next === 'function' ? next(prev) : next;
-      if (!value && stateRef.current === VOICE_STATES.LISTENING) {
-        rec.stop();
-        setState(VOICE_STATES.IDLE);
-      }
-      return value;
-    });
+    const value = typeof next === 'function' ? next(openRef.current) : next;
+    openRef.current = value;
+    setOpen(value);
+    if (!value && stateRef.current === VOICE_STATES.LISTENING) {
+      rec.stop();
+      setState(VOICE_STATES.IDLE);
+    }
   }, [rec, setState]);
 
   // ---- wake word "Hey Omni" — panel open, idle, tab visible only ----

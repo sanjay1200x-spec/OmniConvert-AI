@@ -198,6 +198,8 @@ export default function VideoTools() {
           {file && (
             <button
               className="btn btn-ghost btn-sm"
+              disabled={busy}
+              title={busy ? 'Wait for the running conversion to finish' : 'Remove this file'}
               onClick={() => {
                 setFile(null);
                 setResult(null);
@@ -213,7 +215,12 @@ export default function VideoTools() {
         </div>
 
         {!file ? (
-          <FileUpload accept="video/*,.mkv,.mov,.avi" onFiles={pick} label="Drop a video file here" />
+          <>
+            <FileUpload accept="video/*,.mkv,.mov,.avi" onFiles={pick} label="Drop a video file here" />
+            {status && (
+              <div className={`status ${status.type}`} style={{ marginTop: 12 }}>{status.message}</div>
+            )}
+          </>
         ) : (
           <div className="file-list">
             <FileChip file={file} />

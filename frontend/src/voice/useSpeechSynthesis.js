@@ -12,6 +12,7 @@ export default function useSpeechSynthesis({ enabled, rate, volume, voiceName, l
 
   const cfgRef = useRef({});
   cfgRef.current = { enabled, rate, volume, voiceName, lang };
+  const activeUtterRef = useRef(null); // which utterance owns `speaking`
 
   useEffect(() => {
     if (!supported) return undefined;
@@ -29,6 +30,7 @@ export default function useSpeechSynthesis({ enabled, rate, volume, voiceName, l
 
   const stop = useCallback(() => {
     if (!supported) return;
+    activeUtterRef.current = null;
     try {
       window.speechSynthesis.cancel();
     } catch {
@@ -64,13 +66,16 @@ export default function useSpeechSynthesis({ enabled, rate, volume, voiceName, l
     const done = () => {
       if (settled) return;
       settled = true;
-      setSpeaking(false);
+      // cancel() queues the OLD utterance's error event: only the utterance
+      // that still owns playback may clear the speaking flag.
+      if (activeUtterRef.current === utter) setSpeaking(false);
       resolve();
     };
     utter.onend = done;
     utter.onerror = done; // cancel() fires onerror on the old utterance — resolve anyway
 
     try {
+      activeUtterRef.current = utter;
       setSpeaking(true);
       synth.speak(utter);
     } catch {

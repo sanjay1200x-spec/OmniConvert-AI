@@ -4,7 +4,7 @@
 // nothing here pretends to run a capability OmniConvert doesn't have.
 
 import { REGISTRY } from './actionRegistry.js';
-import { resolveRoute, ROUTE_LABELS } from './constants.js';
+import { resolveRoute, ROUTE_LABELS, SPEECH_AUTO_SPEAK_MAX } from './constants.js';
 
 /* Route + deep-link per target format — the query params preselect state on
    the destination page (?voiceFormat / ?voiceTarget / ?voiceTool / ?voiceTab). */
@@ -143,7 +143,15 @@ const EXECUTORS = {
     }
     selection = String(selection).trim();
     if (selection) {
-      return { response: 'Reading your selection aloud.', speakText: selection.slice(0, 600) };
+      // auto-speak caps at SPEECH_AUTO_SPEAK_MAX (see AssistantProvider) — promise
+      // exactly what will actually be spoken, never more.
+      const speakText = selection.slice(0, SPEECH_AUTO_SPEAK_MAX);
+      return {
+        response: speakText.length < selection.length
+          ? `Reading the first ${speakText.length} characters of your selection aloud.`
+          : 'Reading your selection aloud.',
+        speakText
+      };
     }
     return {
       response: 'I can read text that’s selected on the page — highlight it first, then say “read this”. For whole documents, open the Text Assistant and paste the text.'

@@ -99,13 +99,16 @@ export default function ImageEnhancer() {
 
   /* Debounced reduced-res preview render. */
   useEffect(() => {
-    if (!source) return;
+    if (!source) return undefined;
+    let alive = true;
     clearTimeout(previewTimer.current);
     previewTimer.current = setTimeout(() => {
       try {
         const canvas = renderEnhanced(source.img, settings, PREVIEW_MAX);
         canvas.toBlob((blob) => {
-          if (!blob) return;
+          // the timeout can fire, then the effect cleanup run before toBlob
+          // calls back — creating a URL then would leak it (cleanup already ran)
+          if (!alive || !blob) return;
           if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
           const url = URL.createObjectURL(blob);
           previewUrlRef.current = url;
@@ -115,7 +118,10 @@ export default function ImageEnhancer() {
         setStatus({ type: 'error', message: `Preview failed: ${e?.message || e}` });
       }
     }, 220);
-    return () => clearTimeout(previewTimer.current);
+    return () => {
+      alive = false;
+      clearTimeout(previewTimer.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, brightness, contrast, sharpness]);
 

@@ -99,8 +99,26 @@ export default function AudioTools() {
       else args.push('-codec:a', 'pcm_s16le');
       args.push(outName);
 
-      const code = await ffmpeg.exec(args);
-      if (code !== 0) throw new Error(`Transcoding failed (FFmpeg exit ${code}). The source codec may be unsupported by the browser core.`);
+      // Capture FFmpeg's stderr so a failure names the real cause instead of
+      // only the exit code (same approach as the video converter).
+      const logTail = [];
+      const onLog = ({ message }) => {
+        logTail.push(message);
+        if (logTail.length > 30) logTail.shift();
+      };
+      ffmpeg.on('log', onLog);
+      let code;
+      try {
+        code = await ffmpeg.exec(args);
+      } finally {
+        try { ffmpeg.off('log', onLog); } catch { /* listener already gone */ }
+      }
+      if (code !== 0) {
+        const tail = logTail.slice(-4);
+        throw new Error(
+          `Transcoding failed (FFmpeg exit ${code}). ${tail.length ? `ffmpeg: ${tail.join(' · ')}` : 'No ffmpeg output captured.'}`
+        );
+      }
 
       const data = await ffmpeg.readFile(outName);
       const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(String(data));
@@ -145,6 +163,8 @@ export default function AudioTools() {
           {file && (
             <button
               className="btn btn-ghost btn-sm"
+              disabled={busy}
+              title={busy ? 'Wait for the running conversion to finish' : 'Remove this file'}
               onClick={() => {
                 setFile(null);
                 setResult(null);
@@ -159,7 +179,12 @@ export default function AudioTools() {
         </div>
 
         {!file ? (
-          <FileUpload accept="audio/*,.flac,.opus,.m4a" onFiles={pick} label="Drop an audio file here" />
+          <>
+            <FileUpload accept="audio/*,.flac,.opus,.m4a" onFiles={pick} label="Drop an audio file here" />
+            {status && (
+              <div className={`status ${status.type}`} style={{ marginTop: 12 }}>{status.message}</div>
+            )}
+          </>
         ) : (
           <div className="file-list">
             <FileChip file={file} />

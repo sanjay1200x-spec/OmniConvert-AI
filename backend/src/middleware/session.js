@@ -7,7 +7,18 @@
 
 import crypto from 'node:crypto';
 
-const SECRET = () => process.env.OMNI_SESSION_SECRET || 'omnivoice-dev-secret';
+// No usable env secret → a fresh random key per process. Tokens stay
+// unforgeable (no published fallback secret in source) and simply die on
+// restart, which is the honest demo trade-off when OMNI_SESSION_SECRET is
+// unset. The .env.example placeholder is treated as unset too — otherwise
+// copying the example verbatim would ship a publicly known signing key.
+const DEV_SECRET = crypto.randomBytes(32).toString('hex');
+const PLACEHOLDER = 'change-me-to-a-long-random-string';
+function envSecret() {
+  const s = process.env.OMNI_SESSION_SECRET;
+  return s && s !== PLACEHOLDER && s.length >= 16 ? s : '';
+}
+const SECRET = () => envSecret() || DEV_SECRET;
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function sign(email, ts) {
@@ -39,7 +50,10 @@ export function verifyToken(token) {
   const a = Buffer.from(sig, 'utf8');
   const b = Buffer.from(expected, 'utf8');
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  if (Date.now() - parsed.ts > TTL_MS) return null;
+  const elapsed = Date.now() - parsed.ts;
+  // reject expired AND future-dated tokens (60 s grace for clock skew) —
+  // otherwise a signed ts far in the future never expires.
+  if (elapsed > TTL_MS || elapsed < -60_000) return null;
   return { email: parsed.email };
 }
 

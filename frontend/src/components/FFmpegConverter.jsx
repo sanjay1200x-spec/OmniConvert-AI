@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
 /*
@@ -23,6 +23,17 @@ export function useFFmpeg() {
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+
+  // The wasm core is ~30 MB and the worker lives until terminated: leaving the
+  // page without this cleanup kept the worker (and its progress handler, still
+  // calling setState on an unmounted component) alive.
+  useEffect(() => () => {
+    const ff = ffmpegRef.current;
+    ffmpegRef.current = null;
+    if (ff) {
+      try { ff.terminate(); } catch { /* already gone */ }
+    }
+  }, []);
 
   const load = useCallback(async () => {
     if (ffmpegRef.current && ready) return ffmpegRef.current;
@@ -53,11 +64,16 @@ export function useFFmpeg() {
   const run = useCallback(async (args, { onLog } = {}) => {
     const ffmpeg = await load();
     setProgress(0);
-    if (onLog) {
-      ffmpeg.on('log', ({ message }) => onLog(message));
+    const handler = onLog ? ({ message }) => onLog(message) : null;
+    if (handler) ffmpeg.on('log', handler);
+    try {
+      const code = await ffmpeg.exec(args);
+      return { ffmpeg, code };
+    } finally {
+      if (handler) {
+        try { ffmpeg.off('log', handler); } catch { /* listener already gone */ }
+      }
     }
-    const code = await ffmpeg.exec(args);
-    return { ffmpeg, code };
   }, [load]);
 
   return { ready, loading, progress, setProgress, error, setError, load, run };

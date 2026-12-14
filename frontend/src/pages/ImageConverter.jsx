@@ -37,6 +37,7 @@ export default function ImageConverter() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const resultUrlRef = useRef(null);
+  const sourceUrlRef = useRef(null);
 
   /* Voice deep-link: /image-converter?voiceFormat=png preselects the output format. */
   const location = useLocation();
@@ -49,13 +50,13 @@ export default function ImageConverter() {
 
   const activeFormat = FORMATS.find((f) => f.id === format) || FORMATS[0];
 
-  /* Revoke object URLs when the component unmounts or sources change. */
-  useEffect(() => {
-    return () => {
-      if (source?.url) URL.revokeObjectURL(source.url);
-      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
-    };
-  }, [source]);
+  /* Revoke object URLs on unmount only. Per-file revocation goes through the
+     refs: a render-closure `source` is stale while loadImage is still pending,
+     so two overlapping picks would leave the first URL leaked forever. */
+  useEffect(() => () => {
+    if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+    if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
+  }, []);
 
   async function pick(fileList) {
     const f = fileList?.[0];
@@ -71,7 +72,8 @@ export default function ImageConverter() {
     }
     try {
       const loaded = await loadImage(f);
-      if (source?.url) URL.revokeObjectURL(source.url);
+      if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+      sourceUrlRef.current = loaded.url;
       if (resultUrlRef.current) {
         URL.revokeObjectURL(resultUrlRef.current);
         resultUrlRef.current = null;
@@ -147,6 +149,10 @@ export default function ImageConverter() {
                 setSource(null);
                 setResult(null);
                 setStatus(null);
+                if (sourceUrlRef.current) {
+                  URL.revokeObjectURL(sourceUrlRef.current);
+                  sourceUrlRef.current = null;
+                }
                 if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
               }}
             >
@@ -166,6 +172,10 @@ export default function ImageConverter() {
                 setSource(null);
                 setResult(null);
                 setStatus(null);
+                if (sourceUrlRef.current) {
+                  URL.revokeObjectURL(sourceUrlRef.current);
+                  sourceUrlRef.current = null;
+                }
               }}
             />
           </div>

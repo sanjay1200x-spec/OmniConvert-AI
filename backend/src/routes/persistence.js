@@ -7,7 +7,8 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { requireSession } from '../middleware/session.js';
-import { query, dbAvailable } from '../db.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
+import { query, dbAvailable, withTransaction } from '../db.js';
 
 const router = Router();
 
@@ -34,7 +35,12 @@ function sanitizeMessages(body) {
     const text = typeof m.text === 'string' ? m.text.trim().slice(0, MAX_TEXT) : '';
     if (!text) continue;
     const intent = typeof m.intent === 'string' && m.intent.length <= 60 ? m.intent : null;
-    const at = Number.isFinite(m.at) ? new Date(m.at).toISOString() : new Date().toISOString();
+    // Date only accepts ±8.64e15 ms; a finite but out-of-range `at` (e.g. 1e20)
+    // would throw RangeError in toISOString() — clamp to "now" instead of crashing.
+    const t = typeof m.at === 'number' ? m.at : NaN;
+    const at = Number.isFinite(t) && Math.abs(t) <= 8.64e15
+      ? new Date(t).toISOString()
+      : new Date().toISOString();
     out.push({ role, text, intent, at });
   }
   return out.length ? out : null;
@@ -58,7 +64,7 @@ async function ensureConversation(email) {
 
 /* ---- history ---- */
 
-router.get('/history', async (req, res) => {
+router.get('/history', asyncHandler(async (req, res) => {
   if (!dbAvailable()) {
     res.json({ db: false, messages: [] });
     return;
@@ -85,9 +91,9 @@ router.get('/history', async (req, res) => {
       at: new Date(r.created_at).getTime()
     }))
   });
-});
+}));
 
-router.put('/history', async (req, res) => {
+router.put('/history', asyncHandler(async (req, res) => {
   const messages = sanitizeMessages(req.body);
   if (!messages) {
     res.status(400).json({ error: 'invalid-messages', hint: 'send { "messages": [{role,text,intent?,at?}] }' });
@@ -104,27 +110,28 @@ router.put('/history', async (req, res) => {
     return;
   }
 
-  // snapshot replace: wipe this conversation, insert the current window
-  const wiped = await query('DELETE FROM voice_messages WHERE conversation_id = $1', [convId]);
-  if (!wiped) {
+  // snapshot replace inside ONE transaction: a mid-loop failure used to leave
+  // the history wiped while the client was told "not saved" — now it rolls
+  // back and the stored conversation stays intact.
+  const saved = await withTransaction(async (client) => {
+    await client.query('DELETE FROM voice_messages WHERE conversation_id = $1', [convId]);
+    for (const m of messages) {
+      await client.query(
+        'INSERT INTO voice_messages (conversation_id, role, text, intent, created_at) VALUES ($1,$2,$3,$4,$5)',
+        [convId, m.role, m.text, m.intent, m.at]
+      );
+    }
+    await client.query('UPDATE voice_conversations SET updated_at = now() WHERE id = $1', [convId]);
+    return true;
+  });
+  if (!saved) {
     res.json({ db: false, saved: false });
     return;
   }
-  for (const m of messages) {
-    const inserted = await query(
-      'INSERT INTO voice_messages (conversation_id, role, text, intent, created_at) VALUES ($1,$2,$3,$4,$5)',
-      [convId, m.role, m.text, m.intent, m.at]
-    );
-    if (!inserted) {
-      res.json({ db: false, saved: false });
-      return;
-    }
-  }
-  await query('UPDATE voice_conversations SET updated_at = now() WHERE id = $1', [convId]);
   res.json({ db: true, saved: true, count: messages.length });
-});
+}));
 
-router.delete('/history', async (req, res) => {
+router.delete('/history', asyncHandler(async (req, res) => {
   if (!dbAvailable()) {
     res.json({ db: false, cleared: false });
     return;
@@ -135,7 +142,7 @@ router.delete('/history', async (req, res) => {
     return;
   }
   res.json({ db: true, cleared: true });
-});
+}));
 
 /* ---- settings ---- */
 

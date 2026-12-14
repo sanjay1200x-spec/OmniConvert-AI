@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { fetchFile } from '@ffmpeg/util';
 import FileUpload, { FileChip } from '../components/FileUpload.jsx';
 import { useFFmpeg, FFmpegConverter } from '../components/FFmpegConverter.jsx';
@@ -25,6 +26,14 @@ export default function AudioTools() {
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
   const { progress, loading, error, load } = useFFmpeg();
+
+  /* Voice deep-link: /audio-tools?voiceTarget=wav preselects the output format. */
+  const location = useLocation();
+  useEffect(() => {
+    const want = new URLSearchParams(location.search).get('voiceTarget');
+    if (want && TARGETS.some((t) => t.id === want)) setTarget(want);
+  }, [location]);
+
   const audioRef = useRef(null);
   const resultUrlRef = useRef(null);
   const sourceUrlRef = useRef(null);

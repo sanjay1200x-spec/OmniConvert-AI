@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { downloadBlob, logActivity } from '../lib/files.js';
 
 /*
@@ -193,6 +194,17 @@ export default function AITools() {
   const [topic, setTopic] = useState('');
   const [kind, setKind] = useState('paragraph');
   const [status, setStatus] = useState(null);
+
+  /* Voice deep-link: /ai-tools?voiceTool=summarize preselects the text tool. */
+  const location = useLocation();
+  useEffect(() => {
+    const want = new URLSearchParams(location.search).get('voiceTool');
+    if (want && TOOLS.some((t) => t.id === want)) {
+      setTool(want);
+      setStatus(null);
+      setOutput('');
+    }
+  }, [location]);
 
   const counts = useMemo(() => {
     const words = (input.trim().match(/\S+/g) || []).length;

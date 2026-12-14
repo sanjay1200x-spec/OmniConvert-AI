@@ -14,7 +14,13 @@ import AudioTools from './pages/AudioTools.jsx';
 import VideoTools from './pages/VideoTools.jsx';
 import MediaTools from './pages/MediaTools.jsx';
 import AITools from './pages/AITools.jsx';
+import OmniVoice from './pages/OmniVoice.jsx';
+import VoiceHistory from './pages/VoiceHistory.jsx';
+import VoiceSettingsPage from './pages/VoiceSettings.jsx';
 import { getUser } from './lib/auth.js';
+import AssistantProvider from './voice/AssistantProvider.jsx';
+import VoiceFab from './components/voice/VoiceFab.jsx';
+import AssistantPanel from './components/voice/AssistantPanel.jsx';
 
 /* Routes that render the two-column layout (sidebar + content). */
 const TOOL_ROUTES = [
@@ -26,7 +32,10 @@ const TOOL_ROUTES = [
   '/audio-tools',
   '/video-tools',
   '/media-tools',
-  '/ai-tools'
+  '/ai-tools',
+  '/omni-voice',
+  '/voice-history',
+  '/voice-settings'
 ];
 
 function ScrollToTop() {
@@ -57,7 +66,7 @@ function AppLayout({ children }) {
 
 export default function App() {
   return (
-    <>
+    <AssistantProvider>
       <ScrollToTop />
       <AppLayout>
         <Routes>
@@ -80,9 +89,14 @@ export default function App() {
           <Route path="/video-tools" element={<VideoTools />} />
           <Route path="/media-tools" element={<MediaTools />} />
           <Route path="/ai-tools" element={<AITools />} />
+          <Route path="/omni-voice" element={<OmniVoice />} />
+          <Route path="/voice-history" element={<VoiceHistory />} />
+          <Route path="/voice-settings" element={<VoiceSettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppLayout>
-    </>
+      <VoiceFab />
+      <AssistantPanel />
+    </AssistantProvider>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import FileUpload, { FileChip } from '../components/FileUpload.jsx';
 import { downloadBlob, formatBytes, logActivity, replaceExtension } from '../lib/files.js';
 
@@ -36,6 +37,15 @@ export default function ImageConverter() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const resultUrlRef = useRef(null);
+
+  /* Voice deep-link: /image-converter?voiceFormat=png preselects the output format. */
+  const location = useLocation();
+  useEffect(() => {
+    const want = new URLSearchParams(location.search).get('voiceFormat');
+    if (!want) return;
+    const match = FORMATS.find((f) => f.ext === want);
+    if (match) setFormat(match.id);
+  }, [location]);
 
   const activeFormat = FORMATS.find((f) => f.id === format) || FORMATS[0];
 

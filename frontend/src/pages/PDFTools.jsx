@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { PDFDocument, degrees } from 'pdf-lib';
 import UploadBox from '../components/UploadBox.jsx';
 import { downloadBlob, logActivity, replaceExtension } from '../lib/files.js';
@@ -51,6 +52,13 @@ export default function PDFTools() {
   const [rotateBy, setRotateBy] = useState(90);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
+
+  /* Voice deep-link: /pdf-tools?voiceTab=split preselects the tool tab (OmniVoice). */
+  const location = useLocation();
+  useEffect(() => {
+    const want = new URLSearchParams(location.search).get('voiceTab');
+    if (want && TABS.some((t) => t.id === want)) setTab(want);
+  }, [location]);
 
   const primary = files[0] || null;
   const pageCount = pageCounts[0] || 0;

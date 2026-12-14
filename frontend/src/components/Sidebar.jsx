@@ -2,6 +2,14 @@ import { NavLink } from 'react-router-dom';
 
 const SECTIONS = [
   {
+    title: 'Assistant',
+    links: [
+      { to: '/omni-voice', icon: '🎙️', label: 'OmniVoice Assistant' },
+      { to: '/voice-history', icon: '💬', label: 'Chat History' },
+      { to: '/voice-settings', icon: '⚙️', label: 'Settings' }
+    ]
+  },
+  {
     title: 'Overview',
     links: [{ to: '/dashboard', icon: '▦', label: 'Dashboard' }]
   },
